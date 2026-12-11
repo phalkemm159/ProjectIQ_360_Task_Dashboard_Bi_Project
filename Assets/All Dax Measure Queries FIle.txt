@@ -1,0 +1,439 @@
+/*========================================================
+    TECHCORP MASTER MEASURE LIBRARY
+    Best Practices Used:
+    - Centralized Measure Table
+    - Reusable Measures
+    - Dynamic Calculations
+    - DIVIDE() instead of /
+    - Variables for Optimization
+    - Fully Filter Context Compatible
+========================================================*/
+
+
+/*========================================================
+    EMPLOYEE MEASURES
+========================================================*/
+
+DEFINE
+    MEASURE '_Measures'[Total Employees] =
+        DISTINCTCOUNT(Employees[EmployeeID])
+
+    -- Active workforce count
+    MEASURE '_Measures'[Active Employees] =
+        CALCULATE(
+            [Total Employees],
+            Employees[EmploymentStatus] = "Active"
+        )
+
+    -- Employees no longer active
+    MEASURE '_Measures'[Inactive Employees] =
+        CALCULATE(
+            [Total Employees],
+            Employees[EmploymentStatus] = "Inactive"
+        )
+
+    -- Attrition KPI
+    MEASURE '_Measures'[Employee Attrition %] =
+        DIVIDE(
+            [Inactive Employees],
+            [Total Employees]
+        )
+
+    -- Average employee salarya
+    MEASURE '_Measures'[Average Salary] =
+        AVERAGE(Employees[AnnualSalary])
+
+    -- Total organization salary expense
+    MEASURE '_Measures'[Total Salary Cost] =
+        SUM(Employees[AnnualSalary])
+
+    -- Employee tenure in months
+    MEASURE '_Measures'[Average Employee Tenure] =
+        AVERAGEX(
+            Employees,
+            DATEDIFF(
+                Employees[JoinDate],
+                TODAY(),
+                MONTH
+            )
+        )
+
+
+
+/*========================================================
+    PROJECT MEASURES
+========================================================*/
+
+    -- Total projects in organization
+    MEASURE '_Measures'[Total Projects] =
+        DISTINCTCOUNT(Projects[ProjectID])
+
+    -- Completed projects
+    MEASURE '_Measures'[Completed Projects] =
+        CALCULATE(
+            [Total Projects],
+            Projects[Status] = "Completed"
+        )
+
+    -- Running projects
+    MEASURE '_Measures'[In Progress Projects] =
+        CALCULATE(
+            [Total Projects],
+            Projects[Status] = "In Progress"
+        )
+
+    -- Delayed projects
+    MEASURE '_Measures'[Delayed Projects] =
+        CALCULATE(
+            [Total Projects],
+            Projects[EndDate] > Projects[PlannedEndDate]
+        )
+
+    -- Average completion percentage
+    MEASURE '_Measures'[Project Completion %] =
+        AVERAGE(Projects[CompletionPct])
+
+    -- Budget allocated
+    MEASURE '_Measures'[Total Budget] =
+        SUM(Projects[Budget])
+
+    -- Actual spent amount
+    MEASURE '_Measures'[Total Actual Cost] =
+        SUM(Projects[ActualCost])
+
+    -- Budget variance amount
+    MEASURE '_Measures'[Budget Variance] =
+        [Total Budget]
+            - [Total Actual Cost]
+
+    -- Budget variance percentage
+    MEASURE '_Measures'[Budget Variance %] =
+        DIVIDE(
+            [Budget Variance],
+            [Total Budget]
+        )
+
+    -- Projects exceeding allocated budget
+    MEASURE '_Measures'[Projects Over Budget] =
+        CALCULATE(
+            [Total Projects],
+            Projects[ActualCost] > Projects[Budget]
+        )
+
+    -- Average project duration
+    MEASURE '_Measures'[Average Project Duration] =
+        AVERAGEX(
+            Projects,
+            DATEDIFF(
+                Projects[StartDate],
+                Projects[EndDate],
+                DAY
+            )
+        )
+
+
+
+/*========================================================
+    TASK MEASURES
+========================================================*/
+
+    -- Total tasks
+    MEASURE '_Measures'[Total Tasks] =
+        DISTINCTCOUNT(Tasks[TaskID])
+
+    -- Completed tasks
+    MEASURE '_Measures'[Completed Tasks] =
+        CALCULATE(
+            [Total Tasks],
+            Tasks[Status] = "Completed"
+        )
+
+    -- Pending tasks
+    MEASURE '_Measures'[Pending Tasks] =
+        CALCULATE(
+            [Total Tasks],
+            Tasks[Status]
+                IN {
+                    "To Do",
+                    "In Progress",
+                    "In Review"
+                }
+        )
+
+    -- Task completion rate
+    MEASURE '_Measures'[Task Completion %] =
+        DIVIDE(
+            [Completed Tasks],
+            [Total Tasks]
+        )
+
+    -- Overdue tasks
+    MEASURE '_Measures'[Overdue Tasks] =
+        CALCULATE(
+            [Total Tasks],
+            Tasks[DueDate] < TODAY(),
+            ISBLANK(Tasks[CompletedDate])
+        )
+
+    -- Critical tasks
+    MEASURE '_Measures'[Critical Tasks] =
+        CALCULATE(
+            [Total Tasks],
+            Tasks[Priority] = "Critical"
+        )
+
+    -- Avg estimated effort
+    MEASURE '_Measures'[Average Estimated Hours] =
+        AVERAGE(Tasks[EstimatedHours])
+
+    -- Avg actual effort
+    MEASURE '_Measures'[Average Actual Hours] =
+        AVERAGE(Tasks[ActualHours])
+
+    -- Resource efficiency KPI
+    MEASURE '_Measures'[Task Efficiency %] =
+        DIVIDE(
+            [Average Estimated Hours],
+            [Average Actual Hours]
+        )
+
+    -- Hours variance
+    MEASURE '_Measures'[Hours Variance] =
+        SUM(Tasks[ActualHours])
+            - SUM(Tasks[EstimatedHours])
+
+    -- Tasks completed before deadline
+    MEASURE '_Measures'[Tasks Closed On Time] =
+        CALCULATE(
+            [Total Tasks],
+            Tasks[CompletedDate] <= Tasks[DueDate]
+        )
+
+    -- On-time delivery rate
+    MEASURE '_Measures'[On Time Task %] =
+        DIVIDE(
+            [Tasks Closed On Time],
+            [Completed Tasks]
+        )
+
+
+
+/*========================================================
+    PROJECT ASSIGNMENT / UTILIZATION
+========================================================*/
+
+    -- Projects per employee
+    MEASURE '_Measures'[Projects Per Employee] =
+        DIVIDE(
+            DISTINCTCOUNT(Project_Assignments[ProjectID]),
+            DISTINCTCOUNT(Project_Assignments[EmployeeID])
+        )
+
+    -- Avg employee allocation
+    MEASURE '_Measures'[Average Allocation %] =
+        AVERAGE(Project_Assignments[AllocationPct])
+
+    -- Employees heavily allocated
+    MEASURE '_Measures'[Highly Allocated Employees] =
+        CALCULATE(
+            DISTINCTCOUNT(Project_Assignments[EmployeeID]),
+            Project_Assignments[AllocationPct] >= 80
+        )
+
+    -- Active project assignments
+    MEASURE '_Measures'[Active Assignments] =
+        CALCULATE(
+            DISTINCTCOUNT(Project_Assignments[AssignmentID]),
+            Project_Assignments[IsActive] = TRUE()
+        )
+
+    -- Avg task load per employee
+    MEASURE '_Measures'[Employee Task Load] =
+        DIVIDE(
+            [Total Tasks],
+            [Active Employees]
+        )
+
+
+
+/*========================================================
+    PERFORMANCE REVIEW MEASURES
+========================================================*/
+
+    -- Overall review score
+    MEASURE '_Measures'[Average Performance Score] =
+        AVERAGE(Performance_Reviews[PerformanceScore])
+
+    -- Technical capability score
+    MEASURE '_Measures'[Average Technical Score] =
+        AVERAGE(Performance_Reviews[TechnicalScore])
+
+    -- Attendance quality score
+    MEASURE '_Measures'[Average Attendance Score] =
+        AVERAGE(Performance_Reviews[AttendanceScore])
+
+    -- Collaboration score
+    MEASURE '_Measures'[Average Collaboration Score] =
+        AVERAGE(Performance_Reviews[CollaborationScore])
+
+    -- Goals achievement ratio
+    MEASURE '_Measures'[Goal Achievement %] =
+        DIVIDE(
+            SUM(Performance_Reviews[GoalsAchieved]),
+            SUM(Performance_Reviews[GoalsSet])
+        )
+
+    -- Employees recommended for promotion
+    MEASURE '_Measures'[Promotion Recommended Count] =
+        CALCULATE(
+            DISTINCTCOUNT(Performance_Reviews[EmployeeID]),
+            Performance_Reviews[PromotionRecommended] = TRUE()
+        )
+
+    -- Average increment percentage
+    MEASURE '_Measures'[Average Salary Increase %] =
+        AVERAGE(Performance_Reviews[SalaryIncreasePct])
+
+
+
+/*========================================================
+    MILESTONE MEASURES
+========================================================*/
+
+    -- Total milestones
+    MEASURE '_Measures'[Total Milestones] =
+        DISTINCTCOUNT(Milestones[MilestoneID])
+
+    -- Achieved milestones
+    MEASURE '_Measures'[Achieved Milestones] =
+        CALCULATE(
+            [Total Milestones],
+            Milestones[Status] = "Achieved"
+        )
+
+    -- Delayed milestones
+    MEASURE '_Measures'[Delayed Milestones] =
+        CALCULATE(
+            [Total Milestones],
+            Milestones[Status] = "Delayed"
+        )
+
+    -- Milestone completion KPI
+    MEASURE '_Measures'[Milestone Achievement %] =
+        DIVIDE(
+            [Achieved Milestones],
+            [Total Milestones]
+        )
+
+    -- Average delay days
+    MEASURE '_Measures'[Average Milestone Delay Days] =
+        AVERAGEX(
+            FILTER(
+                Milestones,
+                NOT ISBLANK(Milestones[ActualDate])
+            ),
+            DATEDIFF(
+                Milestones[PlannedDate],
+                Milestones[ActualDate],
+                DAY
+            )
+        )
+
+
+
+/*========================================================
+    EXECUTIVE KPI MEASURES
+========================================================*/
+
+    -- Executive level success KPI
+    MEASURE '_Measures'[Project Success Score] =
+        (
+            [Project Completion %] * 0.4
+        )
+        +
+        (
+            (1 - [Budget Variance %]) * 0.3
+        )
+        +
+        (
+            [Milestone Achievement %] * 0.3
+        )
+
+    -- Resource utilization KPI
+    MEASURE '_Measures'[Resource Utilization Score] =
+        DIVIDE(
+            [Average Allocation %],
+            100
+        )
+
+    -- Employee performance index
+    MEASURE '_Measures'[Employee Performance Index] =
+        DIVIDE(
+            [Average Performance Score]
+                + [Average Technical Score]
+                + [Average Collaboration Score],
+            3
+        )
+
+
+
+
+
+/*========================================================
+    TIME INTELLIGENCE MEASURES
+========================================================*/
+
+    -- IMPORTANT:
+    -- Create proper Calendar table
+    -- Mark as Date Table
+    -- Connect Calendar[Date] with fact tables
+
+    MEASURE '_Measures'[Projects YTD] =
+        TOTALYTD(
+           [Total Projects],
+            'Calendar'[Date]
+        )
+
+    MEASURE '_Measures'[Tasks YTD] =
+        TOTALYTD(
+           [Total Tasks],
+            Calendar[Date]
+        )
+
+    MEASURE '_Measures'[Budget YTD] =
+        TOTALYTD(
+            [Total Budget],
+            Calendar[Date]
+        )
+
+    MEASURE '_Measures'[Projects MOM Growth %] =
+        VAR CurrentMonth =
+            [Total Projects]
+
+        VAR PreviousMonths =
+            CALCULATE(
+                [Total Projects],
+                DATEADD(Calendar[Date], -1, MONTH)
+            )
+
+        RETURN
+            DIVIDE(
+                CurrentMonth - PreviousMonth,
+                PreviousMonth
+            )
+
+    MEASURE '_Measures'[Tasks MOM Growth %] =
+        VAR CurrentMonth =
+          [Total Tasks]
+
+        VAR PreviousMonths =
+            CALCULATE(
+                [Total Tasks],
+                DATEADD(Calendar[Date], -1, MONTH)
+            )
+
+        RETURN
+            DIVIDE(
+                CurrentMonth - PreviousMonth,
+                PreviousMonth
+            )
